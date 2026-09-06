@@ -18,15 +18,17 @@ static void init_vm_flags()
 		throw std::runtime_error(error);
 }
 
-static void init_dart(const uint8_t* vm_snapshot_data, const uint8_t* vm_snapshot_instructions)
+static void init_dart([[maybe_unused]] const uint8_t* vm_snapshot_data, [[maybe_unused]] const uint8_t* vm_snapshot_instructions)
 {
 	char* error = NULL;
 
 	Dart_InitializeParams init_params;
 	memset(&init_params, 0, sizeof(init_params));
 	init_params.version = DART_INITIALIZE_PARAMS_CURRENT_VERSION;
+#if DART_INITIALIZE_PARAMS_CURRENT_VERSION < 0x0000000B
 	init_params.vm_snapshot_data = vm_snapshot_data;
 	init_params.vm_snapshot_instructions = vm_snapshot_instructions;
+#endif
 	init_params.start_kernel_isolate = false;
 	// other params are no needed if snapshot is not run
 	error = Dart_Initialize(&init_params);

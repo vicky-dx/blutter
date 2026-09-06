@@ -17,7 +17,7 @@ std::string DartTypeArguments::SubvectorName(int from_index, int len) const
 			txt += ", ";
 		}
 		const size_t pos = from_index + i;
-		if (pos < args.size()) {
+		if (pos < args.size() && args[pos]) {
 			txt += args[pos]->ToString();
 		}
 		else {
@@ -307,6 +307,10 @@ DartFunctionType* DartTypeDb::FindOrAdd(dart::FunctionTypePtr fnTypePtr)
 
 DartAbstractType* DartTypeDb::FindOrAdd(dart::AbstractTypePtr abTypePtr)
 {
+	if ((intptr_t)abTypePtr == (intptr_t)dart::Object::null() || abTypePtr.GetClassId() == dart::kNullCid) {
+		return nullptr;
+	}
+
 	switch (abTypePtr.GetClassId()) {
 	case dart::kTypeCid:
 		return FindOrAdd(dart::Type::RawCast(abTypePtr));
@@ -326,8 +330,7 @@ DartAbstractType* DartTypeDb::FindOrAdd(dart::AbstractTypePtr abTypePtr)
 	case dart::kFunctionTypeCid:
 		return FindOrAdd(dart::FunctionType::RawCast(abTypePtr));
 	}
-	//return nullptr;
-	FATAL("Invalid abstract type");
+	return nullptr;
 }
 
 const DartTypeArguments* DartTypeDb::FindOrAdd(dart::TypeArgumentsPtr typeArgsPtr)

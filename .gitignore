@@ -15,3 +15,7 @@ pyrightconfig.json
 *.so
 *.dll
 *.lib
+
+# Blutter work directory
+do-edit/
+

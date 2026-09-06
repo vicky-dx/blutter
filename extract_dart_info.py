@@ -15,9 +15,16 @@ from elftools.elf.sections import SymbolTableSection
 def extract_snapshot_hash_flags(libapp_file):
     with open(libapp_file, 'rb') as f:
         elf = ELFFile(f)
-        # find "_kDartVmSnapshotData" symbol
+        # Dart changed the exported snapshot data symbol name.
         dynsym = elf.get_section_by_name('.dynsym')
-        sym = dynsym.get_symbol_by_name('_kDartVmSnapshotData')[0]
+        sym = None
+        for symbol_name in ('_kDartSnapshotData', '_kDartVmSnapshotData'):
+            symbols = dynsym.get_symbol_by_name(symbol_name)
+            if symbols:
+                sym = symbols[0]
+                break
+        if sym is None:
+            raise ValueError('Could not find a Dart snapshot data symbol')
         #section = elf.get_section(sym['st_shndx'])
         assert sym['st_size'] > 128
         f.seek(sym['st_value']+20)

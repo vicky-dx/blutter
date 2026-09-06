@@ -115,7 +115,11 @@ void FridaWriter::Create(const char* filename)
 				of << "{id:" << dartCls->Id() << ",";
 				of << "name:\"Closure\",";
 				of << "fnOffset:" << AOT_Closure_function_offset << ",";
+#ifdef AOT_Closure_context_offset
 				of << "contextOffset:" << AOT_Closure_context_offset << ",";
+#else
+				of << "contextOffset:" << dart::Closure::element_offset(0) << ",";
+#endif
 				of << "epOffset:" << AOT_Closure_entry_point_offset << "},\n";
 				break;
 			case dart::kTypedDataUint8ArrayCid:

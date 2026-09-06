@@ -2001,7 +2001,20 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 
 	// PrologueBuilder::BuildClosureContextHandling()
 	// closure context handling
-	if (dartFn->IsClosure() && insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == AOT_Closure_context_offset - dart::kHeapObjectTag) {
+#ifdef AOT_Closure_context_offset
+	const auto closure_context_offset = AOT_Closure_context_offset;
+#else
+	const auto closure_context_offset = [&] {
+		if (!dartFn->IsClosure()) return (intptr_t)0;
+		const auto& fnHandle = dart::Function::Handle(dartFn->Ptr());
+		const bool has_delayed = dart::Closure::HasDelayedTypeArgumentsField(fnHandle);
+		const bool has_instantiator = dart::Closure::HasInstantiatorTypeArgumentsField(fnHandle);
+		const bool has_func = dart::Closure::HasFunctionTypeArgumentsField(fnHandle);
+		const auto context_index = dart::UntaggedClosure::ContextIndex(has_delayed, has_instantiator, has_func);
+		return dart::Closure::element_offset(context_index);
+	}();
+#endif
+	if (dartFn->IsClosure() && insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == closure_context_offset - dart::kHeapObjectTag) {
 		const auto arg1Reg = [&] {
 			if (fnInfo->params.numFixedParam > 0) {
 				return fnInfo->params[0].valReg;
@@ -2039,7 +2052,11 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 		handleInitialization();
 
 	// closure delayed type arguments
+#ifdef AOT_Closure_delayed_type_arguments_offset
 	if (dartFn->IsClosure()) {
+#else
+	if (dartFn->IsClosure() && dart::Closure::HasDelayedTypeArgumentsField(dart::Function::Handle(dartFn->Ptr()))) {
+#endif
 		const auto save_ins = insn.Current();
 
 		const auto arg1Reg = [&] {
@@ -2050,7 +2067,11 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 				a1reg = insn.ops(0).reg;
 				++insn;
 			}
+#ifdef AOT_Closure_delayed_type_arguments_offset
 			if (insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == AOT_Closure_delayed_type_arguments_offset - dart::kHeapObjectTag) {
+#else
+			if (insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == dart::Closure::element_offset(dart::UntaggedClosure::kDelayedTypeArgumentsIndex) - dart::kHeapObjectTag) {
+#endif
 				if (a1reg != ARM64_REG_INVALID) {
 					// TODO: calculate a number of function parameter
 					return A64::Register{ a1reg };

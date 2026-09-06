@@ -292,13 +292,14 @@ void DartApp::loadFromClassTable(dart::IsolateGroup* ig)
 	}
 }
 
-void DartApp::loadStubs(dart::ObjectStore* store)
+void DartApp::loadStubs([[maybe_unused]] dart::ObjectStore* store)
 {
 	dart::CodePtr ptr;
 	auto& code = dart::Code::Handle();
 	uint64_t ep_addr;
 	DartStub* stub;
 
+#ifdef OBJECT_STORE_STUB_CODE_LIST
 	// Note: some stub might contain multiple of duplicated stubs
 	// these stubs are called "_iso_stub_" in runtime/vm/stub_code.cc
 #define DO(member, name) \
@@ -340,6 +341,30 @@ void DartApp::loadStubs(dart::ObjectStore* store)
 	}
 	VM_STUB_CODE_LIST(DO);
 #undef DO
+#else
+	// Dart >= 3.13: all stubs are shared VM stubs
+#define DO(name) {\
+		const auto& code = dart::StubCode::name(); \
+		ep_addr = code.EntryPoint() - base(); \
+		if (stubs.contains(ep_addr)) { \
+			ASSERT(stubs[ep_addr]->Name() == #name); \
+		} \
+		else { \
+			stub = new DartStub(code.ptr(), DartStub::name ## Stub, ep_addr, code.Size(), #name); \
+			stubs[ep_addr] = stub; \
+			auto it = functions.find(ep_addr); \
+			if (it != functions.end()) { \
+				auto dartFn = it->second; \
+				std::erase(dartFn->Class().functions, dartFn); \
+				functions.erase(it); \
+			} \
+		} \
+	}
+	VM_STUB_CODE_LIST(DO);
+#undef DO
+
+	throwStubAddr = dart::StubCode::Throw().EntryPoint();
+#endif
 }
 
 DartFunction* DartApp::addFunctionNoCheck(const dart::Function& func)
