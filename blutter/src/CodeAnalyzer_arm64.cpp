@@ -2001,7 +2001,7 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 
 	// PrologueBuilder::BuildClosureContextHandling()
 	// closure context handling
-#ifdef AOT_Closure_context_offset
+#if defined(HAS_CLOSURE_CONTEXT_OFFSET) || defined(OBJECT_STORE_STUB_CODE_LIST)
 	const auto closure_context_offset = AOT_Closure_context_offset;
 #else
 	const auto closure_context_offset = [&] {
@@ -2052,7 +2052,7 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 		handleInitialization();
 
 	// closure delayed type arguments
-#ifdef AOT_Closure_delayed_type_arguments_offset
+#if defined(HAS_CLOSURE_CONTEXT_OFFSET) || defined(OBJECT_STORE_STUB_CODE_LIST)
 	if (dartFn->IsClosure()) {
 #else
 	if (dartFn->IsClosure() && dart::Closure::HasDelayedTypeArgumentsField(dart::Function::Handle(dartFn->Ptr()))) {
@@ -2067,7 +2067,7 @@ std::unique_ptr<SetupParametersInstr> FunctionAnalyzer::processPrologueParameter
 				a1reg = insn.ops(0).reg;
 				++insn;
 			}
-#ifdef AOT_Closure_delayed_type_arguments_offset
+#if defined(HAS_CLOSURE_CONTEXT_OFFSET) || defined(OBJECT_STORE_STUB_CODE_LIST)
 			if (insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == AOT_Closure_delayed_type_arguments_offset - dart::kHeapObjectTag) {
 #else
 			if (insn.id() == ARM64_INS_LDUR && insn.ops(1).mem.disp == dart::Closure::element_offset(dart::UntaggedClosure::kDelayedTypeArgumentsIndex) - dart::kHeapObjectTag) {

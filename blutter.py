@@ -130,6 +130,13 @@ def find_compat_macro(dart_version: str, no_analysis: bool):
         if mm.find(b'AsTruncatedInt64Value()') == -1:
             macros.append('-DUNIFORM_INTEGER_ACCESS=1')
     
+    offsets_file = os.path.join(vm_path, 'compiler', 'runtime_offsets_extracted.h')
+    if os.path.isfile(offsets_file):
+        with open(offsets_file, 'rb') as f:
+            mm = mmap.mmap(f.fileno(), 0, access = mmap.ACCESS_READ)
+            if mm.find(b'AOT_Closure_context_offset') != -1:
+                macros.append('-DHAS_CLOSURE_CONTEXT_OFFSET=1')
+
     if no_analysis:
         macros.append('-DNO_CODE_ANALYSIS=1')
     
