@@ -2387,12 +2387,13 @@ std::unique_ptr<LoadValueInstr> FunctionAnalyzer::processLoadValueNoObjectPoolIn
 	A64::Register dstReg;
 	// libcapstone5 use MOV instead of MOVZ
 	if (insn.IsMovz()) {
-		imm = insn.ops(1).imm;
+		imm = static_cast<uint64_t>(insn.ops(1).imm) << insn.ops(1).shift.value;
 		const auto tmpReg = insn.ops(0).reg;
 		++insn;
 
-		if (insn.id() == ARM64_INS_MOVK && insn.ops(0).reg == tmpReg && insn.ops(1).shift.value == 16) {
-			imm |= insn.ops(1).imm << 16;
+		while (insn.id() == ARM64_INS_MOVK && insn.ops(0).reg == tmpReg) {
+			const auto shift = insn.ops(1).shift.value;
+			imm = (imm & ~(static_cast<uint64_t>(0xffff) << shift)) | (static_cast<uint64_t>(insn.ops(1).imm) << shift);
 			++insn;
 		}
 		dstReg = tmpReg;
@@ -2409,10 +2410,16 @@ std::unique_ptr<LoadValueInstr> FunctionAnalyzer::processLoadValueNoObjectPoolIn
 		++insn;
 	}
 	else if (insn.id() == ARM64_INS_MOVN) {
-		imm = insn.ops(1).imm << insn.ops(1).shift.value;
-		imm = ~imm;
-		dstReg = insn.ops(0).reg;
+		imm = ~(static_cast<uint64_t>(insn.ops(1).imm) << insn.ops(1).shift.value);
+		const auto tmpReg = insn.ops(0).reg;
 		++insn;
+
+		while (insn.id() == ARM64_INS_MOVK && insn.ops(0).reg == tmpReg) {
+			const auto shift = insn.ops(1).shift.value;
+			imm = (imm & ~(static_cast<uint64_t>(0xffff) << shift)) | (static_cast<uint64_t>(insn.ops(1).imm) << shift);
+			++insn;
+		}
+		dstReg = tmpReg;
 	}
 	else if (insn.id() == ARM64_INS_EOR && insn.ops(0).reg == insn.ops(1).reg && insn.ops(0).reg == insn.ops(2).reg) {
 		dstReg = insn.ops(0).reg;
@@ -2937,13 +2944,14 @@ std::unique_ptr<BoxInt64Instr> FunctionAnalyzer::processBoxInt64Instr(AsmIterato
 			else {
 				const auto objPoolInstr = getObjectPoolInstruction(insn);
 				INSN_ASSERT(objPoolInstr.IsSet());
-				INSN_ASSERT(objPoolInstr.dstReg == A64::Register{ dart::CODE_REG });
+				INSN_ASSERT(objPoolInstr.dstReg == A64::Register{ dart::CODE_REG } || objPoolInstr.dstReg == A64::Register{ CSREG_DART_LR });
+				const auto codeReg = ToCapstoneReg(objPoolInstr.dstReg);
 				INSN_ASSERT(objPoolInstr.item.ValueTypeId() == dart::kFunctionCid);
 				assertAllocateMintStub(&objPoolInstr.item.Get<VarFunctionCode>()->fn);
 
 				INSN_ASSERT(insn.id() == ARM64_INS_LDUR);
 				INSN_ASSERT(insn.ops(0).reg == CSREG_DART_LR);
-				INSN_ASSERT(insn.ops(1).mem.base == ToCapstoneReg(dart::CODE_REG) && insn.ops(1).mem.disp == AOT_Code_entry_point_offset[(int)dart::CodeEntryKind::kNormal] - dart::kHeapObjectTag);
+				INSN_ASSERT(insn.ops(1).mem.base == codeReg && insn.ops(1).mem.disp == AOT_Code_entry_point_offset[(int)dart::CodeEntryKind::kNormal] - dart::kHeapObjectTag);
 				++insn;
 
 				INSN_ASSERT(insn.id() == ARM64_INS_BLR);
@@ -3107,12 +3115,14 @@ std::unique_ptr<ILInstr> FunctionAnalyzer::processLoadFieldTableInstr(AsmIterato
 					else {
 						// BranchLink()
 						const auto objPoolInstr = getObjectPoolInstruction(insn);
-						INSN_ASSERT(objPoolInstr.IsSet() && objPoolInstr.dstReg == A64::Register{ dart::CODE_REG });
+						INSN_ASSERT(objPoolInstr.IsSet());
+						INSN_ASSERT(objPoolInstr.dstReg == A64::Register{ dart::CODE_REG } || objPoolInstr.dstReg == A64::Register{ CSREG_DART_LR });
+						const auto codeReg = ToCapstoneReg(objPoolInstr.dstReg);
 						// TODO: what kind of object is loaded?
 
 						INSN_ASSERT(insn.id() == ARM64_INS_LDUR);
 						INSN_ASSERT(insn.ops(0).reg == CSREG_DART_LR);
-						INSN_ASSERT(insn.ops(1).mem.base == ToCapstoneReg(dart::CODE_REG));
+						INSN_ASSERT(insn.ops(1).mem.base == codeReg);
 						INSN_ASSERT(insn.ops(1).mem.disp == dart::Code::entry_point_offset(dart::CodeEntryKind::kNormal) - dart::kHeapObjectTag);
 						++insn;
 
